@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 
 const LS_KEY_RATE = 'ncm_rate';
-const FIXED_BIZ_NAME = 'OMBC';
+const FIXED_BIZ_NAME = 'OMB SERVICE';
 
 const rupiah = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 const fmtKwh = (n) => (Math.round(n * 100) / 100).toString() + ' kWh';
@@ -174,7 +174,8 @@ function renderReceipt(tx) {
   $('r-nota').textContent = padNota(tx.nota_number);
   $('r-datetime').textContent = formatDateTime(new Date(tx.created_at));
   $('r-customer').textContent = `${tx.member_nama} (${tx.member_id})`;
-  $('r-kwh').textContent = fmtPoin(tx.kwh);
+  $('r-kwh').textContent = fmtKwh(tx.kwh);
+  $('r-rate').textContent = rupiah(tx.tarif) + '/kWh';
   $('r-total').textContent = rupiah(tx.total);
   $('r-qris-amount').textContent = rupiah(tx.total);
 
@@ -186,30 +187,32 @@ function renderReceipt(tx) {
   // Bersihkan pesan error jika ada
   qrisBlock.querySelectorAll('.qris-error').forEach((el) => el.remove());
 
-  // 2. Sembunyikan canvas bawaan yang bikin gambar rentan buram
+  // Render QRIS dengan koreksi error tinggi agar logo OMB kecil di tengah tetap terbaca.
   const oldCanvas = $('r-qris-canvas');
-  if (oldCanvas) {
-    oldCanvas.style.display = 'none';
-  }
+  if (oldCanvas) oldCanvas.style.display = 'none';
 
-  // 3. Gunakan elemen <img> untuk menarik QR dari Server API
-  let qrImg = document.getElementById('r-qris-img');
-  if (!qrImg) {
-    qrImg = document.createElement('img');
-    qrImg.id = 'r-qris-img';
-    
-    qrImg.crossOrigin = 'anonymous'; 
-    qrImg.style.width = '220px';
-    qrImg.style.height = '220px';
-    qrImg.style.display = 'block';
-    qrImg.style.margin = '0 auto';
-    
-    qrisBlock.insertBefore(qrImg, qrisBlock.firstChild);
+  let wrap = document.getElementById('r-qris-wrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'r-qris-wrap';
+    wrap.className = 'qris-qr-wrap';
+    qrisBlock.insertBefore(wrap, $('r-qris-amount'));
   }
-
-  // 4. Request gambar QR beresolusi tinggi langsung dari API
-  const apiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=2&data=${encodeURIComponent(dynamicPayload)}`;
+  wrap.innerHTML = '';
+  const qrImg = document.createElement('img');
+  qrImg.id = 'r-qris-img';
+  qrImg.className = 'qris-img';
+  qrImg.alt = 'QRIS pembayaran';
+  qrImg.crossOrigin = 'anonymous';
+  const apiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=2&ecc=H&qzone=2&format=png&data=${encodeURIComponent(dynamicPayload)}`;
   qrImg.src = apiUrl;
+  wrap.appendChild(qrImg);
+
+  const logo = document.createElement('img');
+  logo.className = 'qris-center-logo';
+  logo.src = 'assets/omb-service-logo.png';
+  logo.alt = 'OMB Service';
+  wrap.appendChild(logo);
 }
 
 $('btn-new').addEventListener('click', () => {
@@ -237,7 +240,7 @@ $('btn-share').addEventListener('click', async () => {
   btn.textContent = 'Menyiapkan gambar...';
 
   try {
-    const canvas = await html2canvas(receiptEl, { backgroundColor: '#FBF8EE', scale: 2, useCORS: true });
+    const canvas = await html2canvas(receiptEl, { backgroundColor: '#F7FBFF', scale: 2, useCORS: true });
     canvas.toBlob(async (blob) => {
       btn.disabled = false;
       btn.textContent = 'Bagikan';
@@ -248,7 +251,7 @@ $('btn-share').addEventListener('click', async () => {
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
-          await navigator.share({ files: [file], title: 'Nota OMBC' });
+          await navigator.share({ files: [file], title: 'Nota OMB Service' });
         } catch (e) { /* dibatalkan */ }
       } else {
         const url = URL.createObjectURL(blob);
